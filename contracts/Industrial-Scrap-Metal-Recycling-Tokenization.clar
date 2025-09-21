@@ -9,11 +9,12 @@
 (define-constant ERR_INVALID_PRICE (err u106))
 (define-constant ERR_BATCH_NOT_VERIFIED (err u107))
 (define-constant ERR_CANNOT_SELF_PURCHASE (err u108))
+(define-constant ERR_BATCH_ALREADY_CANCELLED (err u109))
 
 (define-data-var next-batch-id uint u1)
 (define-data-var contract-balance uint u0)
 
-(define-map batches 
+(define-map batches
   { batch-id: uint }
   {
     collection-point: principal,
@@ -23,6 +24,7 @@
     total-value: uint,
     is-verified: bool,
     is-sold: bool,
+    is-cancelled: bool,
     buyer: (optional principal),
     created-at: uint,
     verified-at: (optional uint)
@@ -165,6 +167,7 @@
             total-value: total-value,
             is-verified: false,
             is-sold: false,
+            is-cancelled: false,
             buyer: none,
             created-at: stacks-block-height,
             verified-at: none
@@ -188,6 +191,7 @@
     (match (map-get? batches { batch-id: batch-id })
       batch (begin
         (asserts! (not (get is-sold batch)) ERR_BATCH_ALREADY_SOLD)
+        (asserts! (not (get is-cancelled batch)) ERR_BATCH_ALREADY_CANCELLED)
         (ok (map-set batches
           { batch-id: batch-id }
           (merge batch { 
@@ -212,6 +216,7 @@
           batch (begin
             (asserts! (get is-verified batch) ERR_BATCH_NOT_VERIFIED)
             (asserts! (not (get is-sold batch)) ERR_BATCH_ALREADY_SOLD)
+            (asserts! (not (get is-cancelled batch)) ERR_BATCH_ALREADY_CANCELLED)
             (asserts! (not (is-eq caller (get collection-point batch))) ERR_CANNOT_SELF_PURCHASE)
             (let ((payment-amount (get total-value batch)))
               (asserts! (>= (stx-get-balance caller) payment-amount) ERR_INSUFFICIENT_FUNDS)
@@ -250,6 +255,7 @@
         (match (map-get? batches { batch-id: batch-id })
           batch (begin
             (asserts! (get is-sold batch) ERR_BATCH_NOT_FOUND)
+            (asserts! (not (get is-cancelled batch)) ERR_BATCH_ALREADY_CANCELLED)
             (match (get buyer batch)
               buyer-principal (begin
                 (asserts! (is-eq buyer-principal caller) ERR_NOT_AUTHORIZED)
@@ -270,6 +276,24 @@
       ERR_USER_NOT_VERIFIED
     )
   )
+)
+
+(define-public (cancel-batch (batch-id uint))
+ (let ((caller tx-sender))
+   (match (map-get? batches { batch-id: batch-id })
+     batch (begin
+       (asserts! (is-eq caller (get collection-point batch)) ERR_NOT_AUTHORIZED)
+       (asserts! (not (get is-verified batch)) ERR_BATCH_NOT_VERIFIED)
+       (asserts! (not (get is-sold batch)) ERR_BATCH_ALREADY_SOLD)
+       (asserts! (not (get is-cancelled batch)) ERR_BATCH_ALREADY_CANCELLED)
+       (ok (map-set batches
+         { batch-id: batch-id }
+         (merge batch { is-cancelled: true })
+       ))
+     )
+     ERR_BATCH_NOT_FOUND
+   )
+ )
 )
 
 (define-read-only (get-batch (batch-id uint))
@@ -309,6 +333,13 @@
 (define-read-only (is-buyer-verified (address principal))
   (match (map-get? verified-buyers { address: address })
     buyer (get is-verified buyer)
+    false
+  )
+)
+
+(define-read-only (is-batch-cancelled (batch-id uint))
+  (match (map-get? batches { batch-id: batch-id })
+    batch (get is-cancelled batch)
     false
   )
 )

@@ -1,14 +1,13 @@
-## 🎯 Overview
-
 A blockchain-based solution for tokenizing scrap metal batches, enabling secure and transparent transactions between collection points, verified buyers, and recycling plants. This smart contract eliminates fraud and creates an organized marketplace for industrial scrap metal recycling.
 
 ## ✨ Key Features
 
 - 🔒 **Secure Batch Verification**: Every scrap metal batch is tokenized and verified
-- 💰 **Direct Token Payments**: Seamless STX transactions between parties  
+- 💰 **Direct Token Payments**: Seamless STX transactions between parties
 - 🏢 **Multi-Party Integration**: Collection points, recycling plants, and verified buyers
 - 📊 **Transparent Tracking**: Complete audit trail from collection to processing
 - ⚡ **Fraud Prevention**: Verification requirements and access controls
+- 🔄 **Batch Cancellation**: Collection points can cancel unverified batches for better data management
 
 ## 🚀 Quick Start
 
@@ -46,6 +45,11 @@ A blockchain-based solution for tokenizing scrap metal batches, enabling secure 
 (contract-call? .Industrial-Scrap-Metal-Recycling-Tokenization process-at-plant u1)
 ```
 
+**Cancel Batch** 🗑️
+```clarity
+(contract-call? .Industrial-Scrap-Metal-Recycling-Tokenization cancel-batch u1)
+```
+
 ## 🛠️ Contract Functions
 
 ### Registration Functions
@@ -69,6 +73,7 @@ A blockchain-based solution for tokenizing scrap metal batches, enabling secure 
 | `create-scrap-batch` | Create new scrap batch | Verified collection points |
 | `purchase-batch` | Purchase verified batch | Verified buyers |
 | `process-at-plant` | Process purchased batch | Verified plants |
+| `cancel-batch` | Cancel unverified batch | Verified collection points |
 
 ### Read Functions
 | Function | Description |
@@ -95,6 +100,7 @@ A blockchain-based solution for tokenizing scrap metal batches, enabling secure 
 - ✅ Prevention of self-purchases
 - ✅ Batch authenticity verification
 - ✅ Automatic payment processing
+- ✅ Batch cancellation safeguards
 
 ## 📋 Error Codes
 
@@ -109,6 +115,7 @@ A blockchain-based solution for tokenizing scrap metal batches, enabling secure 
 | u106 | Invalid price |
 | u107 | Batch not verified |
 | u108 | Cannot self purchase |
+| u109 | Batch already cancelled |
 
 ## 🧪 Testing
 
