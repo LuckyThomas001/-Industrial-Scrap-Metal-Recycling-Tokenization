@@ -10,6 +10,10 @@
 (define-constant ERR_BATCH_NOT_VERIFIED (err u107))
 (define-constant ERR_CANNOT_SELF_PURCHASE (err u108))
 (define-constant ERR_BATCH_ALREADY_CANCELLED (err u109))
+(define-constant ERR_AUCTION_NOT_STARTED (err u110))
+(define-constant ERR_AUCTION_ENDED (err u111))
+(define-constant ERR_BID_TOO_LOW (err u112))
+(define-constant ERR_AUCTION_ACTIVE (err u113))
 
 (define-data-var next-batch-id uint u1)
 (define-data-var contract-balance uint u0)
@@ -60,6 +64,17 @@
     is-verified: bool,
     registration-date: uint,
     total-spent: uint
+  }
+)
+
+(define-map auctions
+  { batch-id: uint }
+  {
+    starting-price: uint,
+    current-bid: uint,
+    highest-bidder: (optional principal),
+    end-block: uint,
+    is-active: bool
   }
 )
 
@@ -349,4 +364,105 @@
     batch (some (get total-value batch))
     none
   )
+)
+
+(define-public (start-auction (batch-id uint) (starting-price uint) (duration-blocks uint))
+  (let ((caller tx-sender))
+    (match (map-get? batches { batch-id: batch-id })
+      batch (begin
+        (asserts! (is-eq caller (get collection-point batch)) ERR_NOT_AUTHORIZED)
+        (asserts! (get is-verified batch) ERR_BATCH_NOT_VERIFIED)
+        (asserts! (not (get is-sold batch)) ERR_BATCH_ALREADY_SOLD)
+        (asserts! (not (get is-cancelled batch)) ERR_BATCH_ALREADY_CANCELLED)
+        (asserts! (> starting-price u0) ERR_INVALID_PRICE)
+        (asserts! (> duration-blocks u0) ERR_INVALID_PRICE)
+        (map-set auctions
+          { batch-id: batch-id }
+          {
+            starting-price: starting-price,
+            current-bid: starting-price,
+            highest-bidder: none,
+            end-block: (+ stacks-block-height duration-blocks),
+            is-active: true
+          }
+        )
+        (ok true)
+      )
+      ERR_BATCH_NOT_FOUND
+    )
+  )
+)
+
+(define-public (place-bid (batch-id uint) (bid-amount uint))
+  (let ((caller tx-sender))
+    (match (map-get? verified-buyers { address: caller })
+      buyer-data (begin
+        (asserts! (get is-verified buyer-data) ERR_USER_NOT_VERIFIED)
+        (match (map-get? auctions { batch-id: batch-id })
+          auction (begin
+            (asserts! (get is-active auction) ERR_AUCTION_NOT_STARTED)
+            (asserts! (< stacks-block-height (get end-block auction)) ERR_AUCTION_ENDED)
+            (asserts! (> bid-amount (get current-bid auction)) ERR_BID_TOO_LOW)
+            (asserts! (>= (stx-get-balance caller) bid-amount) ERR_INSUFFICIENT_FUNDS)
+            (map-set auctions
+              { batch-id: batch-id }
+              (merge auction {
+                current-bid: bid-amount,
+                highest-bidder: (some caller)
+              })
+            )
+            (ok true)
+          )
+          ERR_BATCH_NOT_FOUND
+        )
+      )
+      ERR_USER_NOT_VERIFIED
+    )
+  )
+)
+
+(define-public (end-auction (batch-id uint))
+  (let ((caller tx-sender))
+    (match (map-get? auctions { batch-id: batch-id })
+      auction (begin
+        (asserts! (>= stacks-block-height (get end-block auction)) ERR_AUCTION_ACTIVE)
+        (asserts! (get is-active auction) ERR_AUCTION_NOT_STARTED)
+        (match (get highest-bidder auction)
+          bidder (begin
+            (try! (stx-transfer? (get current-bid auction) bidder (get collection-point (unwrap-panic (map-get? batches { batch-id: batch-id })))))
+            (map-set batches
+              { batch-id: batch-id }
+              (merge (unwrap-panic (map-get? batches { batch-id: batch-id })) {
+                is-sold: true,
+                buyer: (some bidder)
+              })
+            )
+            (map-set verified-buyers
+              { address: bidder }
+              (merge (unwrap-panic (map-get? verified-buyers { address: bidder })) {
+                total-spent: (+ (get total-spent (unwrap-panic (map-get? verified-buyers { address: bidder }))) (get current-bid auction))
+              })
+            )
+            (map-set auctions
+              { batch-id: batch-id }
+              (merge auction { is-active: false })
+            )
+            (ok true)
+          )
+          (begin
+            (map-set auctions
+              { batch-id: batch-id }
+              (merge auction { is-active: false })
+            )
+            (ok false)
+          )
+        )
+      )
+      ERR_BATCH_NOT_FOUND
+    )
+  )
+)
+
+(define-read-only (get-auction (batch-id uint))
+  (map-get? auctions { batch-id: batch-id })
 )
