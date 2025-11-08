@@ -78,6 +78,16 @@
   }
 )
 
+(define-map escrows
+  { batch-id: uint }
+  {
+    amount: uint,
+    buyer: principal,
+    collection-point: principal,
+    is-released: bool
+  }
+)
+
 (define-public (register-collection-point (name (string-ascii 50)) (location (string-ascii 100)))
   (let ((caller tx-sender))
     (ok (map-set collection-points
@@ -465,4 +475,100 @@
 
 (define-read-only (get-auction (batch-id uint))
   (map-get? auctions { batch-id: batch-id })
+)
+
+(define-public (purchase-batch-with-escrow (batch-id uint))
+  (let (
+    (caller tx-sender)
+  )
+    (match (map-get? verified-buyers { address: caller })
+      buyer-data (begin
+        (asserts! (get is-verified buyer-data) ERR_USER_NOT_VERIFIED)
+        (match (map-get? batches { batch-id: batch-id })
+          batch (begin
+            (asserts! (get is-verified batch) ERR_BATCH_NOT_VERIFIED)
+            (asserts! (not (get is-sold batch)) ERR_BATCH_ALREADY_SOLD)
+            (asserts! (not (get is-cancelled batch)) ERR_BATCH_ALREADY_CANCELLED)
+            (asserts! (not (is-eq caller (get collection-point batch))) ERR_CANNOT_SELF_PURCHASE)
+            (let ((payment-amount (get total-value batch)))
+              (asserts! (>= (stx-get-balance caller) payment-amount) ERR_INSUFFICIENT_FUNDS)
+              (try! (stx-transfer? payment-amount caller CONTRACT_OWNER))
+              (map-set escrows
+                { batch-id: batch-id }
+                {
+                  amount: payment-amount,
+                  buyer: caller,
+                  collection-point: (get collection-point batch),
+                  is-released: false
+                }
+              )
+              (map-set batches
+                { batch-id: batch-id }
+                (merge batch {
+                  is-sold: true,
+                  buyer: (some caller)
+                })
+              )
+              (map-set verified-buyers
+                { address: caller }
+                (merge buyer-data {
+                  total-spent: (+ (get total-spent buyer-data) payment-amount)
+                })
+              )
+              (ok true)
+            )
+          )
+          ERR_BATCH_NOT_FOUND
+        )
+      )
+      ERR_USER_NOT_VERIFIED
+    )
+  )
+)
+
+(define-public (release-escrow (batch-id uint))
+  (let ((caller tx-sender))
+    (match (map-get? escrows { batch-id: batch-id })
+      escrow (begin
+        (asserts! (is-eq caller (get collection-point escrow)) ERR_NOT_AUTHORIZED)
+        (asserts! (not (get is-released escrow)) ERR_BATCH_ALREADY_SOLD)
+        (try! (stx-transfer? (get amount escrow) CONTRACT_OWNER (get collection-point escrow)))
+        (map-set escrows
+          { batch-id: batch-id }
+          (merge escrow { is-released: true })
+        )
+        (ok true)
+      )
+      ERR_BATCH_NOT_FOUND
+    )
+  )
+)
+
+(define-public (refund-escrow (batch-id uint))
+  (let ((caller tx-sender))
+    (match (map-get? escrows { batch-id: batch-id })
+      escrow (begin
+        (asserts! (is-eq caller CONTRACT_OWNER) ERR_NOT_AUTHORIZED)
+        (asserts! (not (get is-released escrow)) ERR_BATCH_ALREADY_SOLD)
+        (try! (stx-transfer? (get amount escrow) CONTRACT_OWNER (get buyer escrow)))
+        (map-set escrows
+          { batch-id: batch-id }
+          (merge escrow { is-released: true })
+        )
+        (map-set batches
+          { batch-id: batch-id }
+          (merge (unwrap-panic (map-get? batches { batch-id: batch-id })) {
+            is-sold: false,
+            buyer: none
+          })
+        )
+        (ok true)
+      )
+      ERR_BATCH_NOT_FOUND
+    )
+  )
+)
+
+(define-read-only (get-escrow (batch-id uint))
+  (map-get? escrows { batch-id: batch-id })
 )

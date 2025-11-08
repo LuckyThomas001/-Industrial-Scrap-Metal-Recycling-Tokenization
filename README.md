@@ -9,6 +9,7 @@ A blockchain-based solution for tokenizing scrap metal batches, enabling secure 
 - ⚡ **Fraud Prevention**: Verification requirements and access controls
 - 🔄 **Batch Cancellation**: Collection points can cancel unverified batches for better data management
 - 🏷️ **Auction System**: Verified collection points can initiate auctions for their batches, allowing competitive bidding among verified buyers to determine market-driven pricing
+- 🔐 **Escrow System**: Secure escrow mechanism for batch purchases, holding funds until collection points confirm delivery, reducing transaction risks and enhancing trust
 
 ## 🚀 Quick Start
 
@@ -66,6 +67,21 @@ A blockchain-based solution for tokenizing scrap metal batches, enabling secure 
 (contract-call? .Industrial-Scrap-Metal-Recycling-Tokenization end-auction u1)
 ```
 
+**Purchase with Escrow** 🔐
+```clarity
+(contract-call? .Industrial-Scrap-Metal-Recycling-Tokenization purchase-batch-with-escrow u1)
+```
+
+**Release Escrow** ✅
+```clarity
+(contract-call? .Industrial-Scrap-Metal-Recycling-Tokenization release-escrow u1)
+```
+
+**Refund Escrow** ↩️
+```clarity
+(contract-call? .Industrial-Scrap-Metal-Recycling-Tokenization refund-escrow u1)
+```
+
 ## 🛠️ Contract Functions
 
 ### Registration Functions
@@ -93,6 +109,9 @@ A blockchain-based solution for tokenizing scrap metal batches, enabling secure 
 | `start-auction` | Start auction for batch | Verified collection points |
 | `place-bid` | Place bid on auction | Verified buyers |
 | `end-auction` | End auction and finalize sale | Public |
+| `purchase-batch-with-escrow` | Purchase batch with escrow protection | Verified buyers |
+| `release-escrow` | Release funds to collection point | Verified collection points |
+| `refund-escrow` | Refund buyer and cancel purchase | Owner only |
 
 ### Read Functions
 | Function | Description |
@@ -102,6 +121,7 @@ A blockchain-based solution for tokenizing scrap metal batches, enabling secure 
 | `get-recycling-plant` | Get plant info |
 | `get-buyer` | Get buyer info |
 | `get-auction` | Get auction details |
+| `get-escrow` | Get escrow details |
 | `is-*-verified` | Check verification status |
 
 ## 🔄 Workflow
@@ -110,7 +130,7 @@ A blockchain-based solution for tokenizing scrap metal batches, enabling secure 
 2. **Verification** ✅: Contract owner verifies legitimate participants  
 3. **Batch Creation** 📦: Collection points create tokenized scrap batches
 4. **Batch Verification** 🔍: Owner verifies batch authenticity
-5. **Purchase** 💰: Verified buyers purchase batches with STX or participate in auctions
+5. **Purchase** 💰: Verified buyers purchase batches with STX, participate in auctions, or use escrow for secure transactions
 6. **Processing** ⚙️: Recycling plants process purchased materials
 
 ## 🛡️ Security Features
@@ -121,6 +141,7 @@ A blockchain-based solution for tokenizing scrap metal batches, enabling secure 
 - ✅ Batch authenticity verification
 - ✅ Automatic payment processing
 - ✅ Batch cancellation safeguards
+- ✅ Escrow protection for secure transactions
 
 ## 📋 Error Codes
 
