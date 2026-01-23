@@ -210,6 +210,30 @@
   )
 )
 
+(define-public (update-batch-price (batch-id uint) (new-price-per-kg uint))
+  (let ((caller tx-sender))
+    (match (map-get? batches { batch-id: batch-id })
+      batch (begin
+        (asserts! (is-eq caller (get collection-point batch)) ERR_NOT_AUTHORIZED)
+        (asserts! (not (get is-verified batch)) ERR_BATCH_NOT_VERIFIED)
+        (asserts! (not (get is-sold batch)) ERR_BATCH_ALREADY_SOLD)
+        (asserts! (not (get is-cancelled batch)) ERR_BATCH_ALREADY_CANCELLED)
+        (asserts! (> new-price-per-kg u0) ERR_INVALID_PRICE)
+        (let ((new-total-value (* (get weight-kg batch) new-price-per-kg)))
+          (ok (map-set batches
+            { batch-id: batch-id }
+            (merge batch {
+              price-per-kg: new-price-per-kg,
+              total-value: new-total-value
+            })
+          ))
+        )
+      )
+      ERR_BATCH_NOT_FOUND
+    )
+  )
+)
+
 (define-public (verify-scrap-batch (batch-id uint))
   (begin
     (asserts! (is-eq tx-sender CONTRACT_OWNER) ERR_NOT_AUTHORIZED)

@@ -8,6 +8,7 @@ A blockchain-based solution for tokenizing scrap metal batches, enabling secure 
 - 📊 **Transparent Tracking**: Complete audit trail from collection to processing
 - ⚡ **Fraud Prevention**: Verification requirements and access controls
 - 🔄 **Batch Cancellation**: Collection points can cancel unverified batches for better data management
+- 💰 **Dynamic Pricing**: Collection points can adjust batch prices before verification for market adaptability
 - 🏷️ **Auction System**: Verified collection points can initiate auctions for their batches, allowing competitive bidding among verified buyers to determine market-driven pricing
 - 🔐 **Escrow System**: Secure escrow mechanism for batch purchases, holding funds until collection points confirm delivery, reducing transaction risks and enhancing trust
 
@@ -50,6 +51,11 @@ A blockchain-based solution for tokenizing scrap metal batches, enabling secure 
 **Cancel Batch** 🗑️
 ```clarity
 (contract-call? .Industrial-Scrap-Metal-Recycling-Tokenization cancel-batch u1)
+```
+
+**Update Batch Price** 💰
+```clarity
+(contract-call? .Industrial-Scrap-Metal-Recycling-Tokenization update-batch-price u1 u60)
 ```
 
 **Start Auction** 🏷️
@@ -106,6 +112,7 @@ A blockchain-based solution for tokenizing scrap metal batches, enabling secure 
 | `purchase-batch` | Purchase verified batch | Verified buyers |
 | `process-at-plant` | Process purchased batch | Verified plants |
 | `cancel-batch` | Cancel unverified batch | Verified collection points |
+| `update-batch-price` | Update price of unverified batch | Verified collection points |
 | `start-auction` | Start auction for batch | Verified collection points |
 | `place-bid` | Place bid on auction | Verified buyers |
 | `end-auction` | End auction and finalize sale | Public |
@@ -128,7 +135,7 @@ A blockchain-based solution for tokenizing scrap metal batches, enabling secure 
 
 1. **Registration** 📝: All parties register with the contract
 2. **Verification** ✅: Contract owner verifies legitimate participants  
-3. **Batch Creation** 📦: Collection points create tokenized scrap batches
+3. **Batch Creation** 📦: Collection points create tokenized scrap batches and can update prices before verification
 4. **Batch Verification** 🔍: Owner verifies batch authenticity
 5. **Purchase** 💰: Verified buyers purchase batches with STX, participate in auctions, or use escrow for secure transactions
 6. **Processing** ⚙️: Recycling plants process purchased materials
